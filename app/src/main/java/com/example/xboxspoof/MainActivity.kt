@@ -29,7 +29,7 @@ private val ORANGE = Color.parseColor("#E65100")
 private val GREY = Color.parseColor("#455A64")
 
 class MainActivity : Activity() {
-
+    private val mainHandler = Handler(Looper.getMainLooper())
     private var svc: IUserService? = null
     private var binding = false
     @Volatile private var polling = false
