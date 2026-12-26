@@ -337,7 +337,15 @@ class MainActivity : Activity() {
         when {
             !shizukuUp -> { bg = ORANGE; msg = "Shizuku is not running.\nOpen Shizuku and start it (Wireless debugging)." }
             !ok -> { bg = ORANGE; msg = "Tap \"Grant Shizuku permission\" below." }
-            svc == null -> { bg = GREY; msg = "Connecting to Shizuku…" }
+            svc == null -> {
+    if (lastMsg.isNotEmpty()) {
+        bg = RED
+        msg = lastMsg
+    } else {
+        bg = GREY
+        msg = "Connecting to Shizuku…"
+    }
+            }
             bridgeRunning -> {
                 bg = GREEN
                 msg = "● BRIDGE IS RUNNING\n" +
