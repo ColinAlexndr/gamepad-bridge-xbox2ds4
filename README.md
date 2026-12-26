@@ -7,8 +7,8 @@
 ![Sem root](https://img.shields.io/badge/root-n%C3%A3o%20precisa-blue)
 ![Licença](https://img.shields.io/badge/licen%C3%A7a-MIT-lightgrey)
 
-**Criado por [Kevin Christopher da Silva Veiga (KCVeiga)](https://github.com/KCVeiga).**
-
+**Criado por @xulthikrorth e consertado por [Kevin Christopher da Silva Veiga (KCVeiga)](https://github.com/KCVeiga).**
+https://github.com/xulthikrorth-hue/gamepad-bridge/commits?author=xulthikrorth-hue
 Um app Android que cria um controle virtual **Xbox One** ou **DualShock 4** usando o
 [Shizuku](https://shizuku.rikka.app/) e o `uinput` do próprio Android — **sem root**.
 Assim, jogos que só aceitam controles oficiais passam a reconhecer o seu controle
@@ -30,13 +30,13 @@ Este repositório tem duas partes:
 
 ## 👤 Autor / Criador
 
-**Kevin Christopher da Silva Veiga** — [@KCVeiga](https://github.com/KCVeiga) — é o
-**criador e autor do Gamepad Bridge**: a ideia, o projeto, o repositório e os testes
-no aparelho são dele.
+**Kevin Christopher da Silva Veiga** — [@KCVeiga](https://github.com/KCVeiga) —
+https://github.com/xulthikrorth-hue/gamepad-bridge/commits?author=xulthikrorth-hue
+xulthikrorth repo
 
 A correção da versão 0.5.0 (a troca de arquitetura descrita mais abaixo) foi feita com
 a ajuda do **Jarvis**, o assistente de IA pessoal do Kevin, a pedido dele. O Jarvis
-ajudou no código da correção; o projeto continua sendo do Kevin.
+ajudou no código da correção;
 
 ---
 
