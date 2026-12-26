@@ -60,9 +60,10 @@ class MainActivity : Activity() {
 
     private val conn = object : ServiceConnection {
         override fun onServiceConnected(n: ComponentName?, b: IBinder?) {
-            svc = IUserService.Stub.asInterface(b)
-            binding = false
-            runOnUiThread { render() }
+    mainHandler.removeCallbacksAndMessages(null)
+    svc = IUserService.Stub.asInterface(b)
+    binding = false
+    runOnUiThread { render() }
         }
         override fun onServiceDisconnected(n: ComponentName?) {
             svc = null
