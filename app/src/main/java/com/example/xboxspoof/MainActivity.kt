@@ -47,28 +47,48 @@ class MainActivity : Activity() {
     private lateinit var ctrlText: TextView
     private lateinit var pickBtn: Button
     private lateinit var grantBtn: Button
+    private lateinit var reconnectBtn: Button
     private lateinit var modeGroup: RadioGroup
     private lateinit var forwardCheck: CheckBox
     private val prefs by lazy { getSharedPreferences("gb", MODE_PRIVATE) }
 
     private val args by lazy {
-        // version changes with every install, so Shizuku restarts the service with the new code
-        val ver = (packageManager.getPackageInfo(packageName, 0).lastUpdateTime / 1000L).toInt()
+        // Stable version = versionCode. Bump versionCode on every release so Shizuku
+        // restarts the daemon with the new code instead of reusing a stale process.
+        @Suppress("DEPRECATION")
+        val ver = packageManager.getPackageInfo(packageName, 0).versionCode
         Shizuku.UserServiceArgs(ComponentName(packageName, UserService::class.java.name))
             .processNameSuffix("uinput").daemon(true).version(ver)
     }
 
+    private var bindAttempts = 0
+    private var timeoutRunnable: Runnable? = null
+
     private val conn = object : ServiceConnection {
         override fun onServiceConnected(n: ComponentName?, b: IBinder?) {
-    mainHandler.removeCallbacksAndMessages(null)
-    svc = IUserService.Stub.asInterface(b)
-    binding = false
-    runOnUiThread { render() }
+            timeoutRunnable?.let { mainHandler.removeCallbacks(it) }
+            svc = IUserService.Stub.asInterface(b)
+            binding = false
+            bindAttempts = 0
+            lastMsg = ""
+            runOnUiThread { render() }
         }
         override fun onServiceDisconnected(n: ComponentName?) {
             svc = null
             binding = false
             runOnUiThread { render() }
+        }
+        override fun onBindingDied(n: ComponentName?) {
+            // The daemon process died (or never really started). Without this the
+            // app sat on "Connecting…" forever and never retried.
+            svc = null
+            binding = false
+            runOnUiThread { scheduleRetry("binding died") }
+        }
+        override fun onNullBinding(n: ComponentName?) {
+            svc = null
+            binding = false
+            runOnUiThread { scheduleRetry("null binding") }
         }
     }
 
@@ -111,6 +131,9 @@ class MainActivity : Activity() {
 
         grantBtn = button("Grant Shizuku permission", null) { askPermission() }
         add(grantBtn)
+
+        reconnectBtn = button("Reconnect to Shizuku", null) { reconnect() }
+        add(reconnectBtn)
 
         add(TextView(this).apply { text = "Pretend to be:"; textSize = 16f; typeface = Typeface.DEFAULT_BOLD }, 20)
         modeGroup = RadioGroup(this).apply {
@@ -181,8 +204,11 @@ class MainActivity : Activity() {
         super.onDestroy()  // the daemon service keeps the pad alive after the app closes
     }
 
-    private fun granted() =
+    private fun granted(): Boolean = try {
         Shizuku.pingBinder() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+    } catch (_: Exception) {
+        false
+    }
 
     private fun askPermission() {
         if (!Shizuku.pingBinder()) { toast("Start Shizuku first (Wireless debugging)"); return }
@@ -190,27 +216,55 @@ class MainActivity : Activity() {
     }
 
     private fun connectIfReady() {
-    if (svc != null || binding || !granted()) return
-
-    binding = true
-    lastMsg = ""
-
-    try {
-        Shizuku.bindUserService(args, conn)
-
-        mainHandler.postDelayed({
+        if (svc != null || binding || !granted()) return
+        binding = true
+        try {
+            Shizuku.bindUserService(args, conn)
+        } catch (e: Exception) {
+            binding = false
+            scheduleRetry("${e.javaClass.simpleName}: ${e.message}")
+            return
+        }
+        // If Shizuku never calls back, the daemon is most likely wedged (common
+        // after reinstalling a build signed with a different key). Kill it and
+        // bind again from scratch instead of waiting forever.
+        val r = Runnable {
             if (binding && svc == null) {
                 binding = false
-                lastMsg = "Connection timeout: Shizuku did not connect the UserService."
-                render()
+                scheduleRetry("timeout")
             }
-        }, 10000)
-
-    } catch (e: Exception) {
-        binding = false
-        lastMsg = "Connection failed: ${e.javaClass.simpleName}: ${e.message}"
+        }
+        timeoutRunnable = r
+        mainHandler.postDelayed(r, 15000)
         render()
     }
+
+    private fun scheduleRetry(reason: String) {
+        if (svc != null) return
+        bindAttempts++
+        if (bindAttempts > 3) {
+            lastMsg = "Shizuku did not connect the UserService ($reason).\n" +
+                "Try: stop and start Shizuku again, then tap Reconnect. " +
+                "Also set this app and Shizuku to Unrestricted battery use."
+            render()
+            return
+        }
+        lastMsg = "Connecting to Shizuku… (attempt $bindAttempts, last: $reason)"
+        render()
+        // remove=true kills the (possibly wedged) daemon so the next bind
+        // starts a fresh UserService process.
+        try { Shizuku.unbindUserService(args, conn, true) } catch (_: Exception) {}
+        mainHandler.postDelayed({ connectIfReady() }, 1000L * bindAttempts)
+    }
+
+    private fun reconnect() {
+        bindAttempts = 0
+        binding = false
+        svc = null
+        lastMsg = ""
+        try { Shizuku.unbindUserService(args, conn, true) } catch (_: Exception) {}
+        mainHandler.postDelayed({ connectIfReady(); render() }, 500)
+        render()
     }
 
     private fun startPolling() {
@@ -327,6 +381,7 @@ class MainActivity : Activity() {
         val shizukuUp = Shizuku.pingBinder()
         val ok = shizukuUp && granted()
         grantBtn.visibility = if (ok) View.GONE else View.VISIBLE
+        reconnectBtn.visibility = if (ok && svc == null) View.VISIBLE else View.GONE
         val fwd = forwardCheck.isChecked
         pickBtn.visibility = if (fwd) View.VISIBLE else View.GONE
         ctrlText.visibility = if (fwd) View.VISIBLE else View.GONE

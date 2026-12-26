@@ -47,6 +47,10 @@ private val ABS = mapOf(
 /** Runs inside the Shizuku process as the adb "shell" user (uid 2000). */
 class UserService() : IUserService.Stub() {
 
+    // Shizuku instantiates the service reflectively and prefers a Context
+    // constructor when present; keep both so binding works across versions.
+    constructor(context: android.content.Context) : this()
+
     @Volatile private var proc: Process? = null
     @Volatile private var input: FileInputStream? = null
     @Volatile private var anchor = false
