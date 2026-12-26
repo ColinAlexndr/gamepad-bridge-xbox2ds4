@@ -189,10 +189,27 @@ class MainActivity : Activity() {
     }
 
     private fun connectIfReady() {
-        if (svc == null && !binding && granted()) {
-            binding = true
-            Shizuku.bindUserService(args, conn)
-        }
+    if (svc != null || binding || !granted()) return
+
+    binding = true
+    lastMsg = ""
+
+    try {
+        Shizuku.bindUserService(args, conn)
+
+        mainHandler.postDelayed({
+            if (binding && svc == null) {
+                binding = false
+                lastMsg = "Connection timeout: Shizuku did not connect the UserService."
+                render()
+            }
+        }, 10000)
+
+    } catch (e: Exception) {
+        binding = false
+        lastMsg = "Connection failed: ${e.javaClass.simpleName}: ${e.message}"
+        render()
+    }
     }
 
     private fun startPolling() {
