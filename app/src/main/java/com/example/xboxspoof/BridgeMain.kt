@@ -28,7 +28,7 @@ object BridgeMain {
     )
     private val DS4_MAP = mapOf(
         304 to 305, 305 to 306, 307 to 304, 308 to 307, 310 to 308, 311 to 309,
-        312 to 310, 313 to 311, 314 to 312, 315 to 313, 316 to 316, 317 to 314, 318 to 315
+        312 to 310, 313 to 311, 314 to 312, 315 to 313, 316 to 316, 317 to 314, 318 to 315, 158 to 312, 172 to 316, 167 to 317
     )
     private val ABS = mapOf(
         "ABS_X" to 0, "ABS_Y" to 1, "ABS_Z" to 2, "ABS_RX" to 3, "ABS_RY" to 4, "ABS_RZ" to 5,
@@ -202,7 +202,7 @@ object BridgeMain {
                     val value = bb.getInt(off + 4)
                     when {
                         type == 1 && (value == 0 || value == 1) -> {
-                            val vk = keyMap[code]
+                            val vk = keyMap[code] ?: if (ds4) { if (value == 1) println("Extra button $code"); 317 } else null
                             if (vk != null) frame.append(",1,$vk,$value")
                         }
                         type == 3 -> {
