@@ -35,6 +35,57 @@ object BridgeMain {
         "ABS_GAS" to 9, "ABS_BRAKE" to 10, "ABS_HAT0X" to 16, "ABS_HAT0Y" to 17
     )
 
+    // View + Menu together = touchpad press. Alone, each works as normal.
+    private val comboDown = HashSet<Int>()
+    private var comboPending = 0
+    private var comboTouch = false
+    private var comboId = 0
+
+    private fun comboKey(p: Process, code: Int, value: Int) {
+        try {
+            send(p.outputStream, """{"id":1,"command":"inject","events":[1,$code,$value,0,0,0]}""")
+            frames++
+        } catch (_: Exception) {}
+    }
+
+    private fun later(ms: Long, action: () -> Unit) {
+        Thread { Thread.sleep(ms); synchronized(comboDown) { action() } }.apply { isDaemon = true }.start()
+    }
+
+    private fun combo(p: Process, code: Int, value: Int) {
+        synchronized(comboDown) {
+            if (value == 1) {
+                comboDown.add(code)
+                if (comboTouch) {
+                    if (comboDown.size == 2) comboKey(p, 317, 1)
+                } else if (comboPending != 0 && comboPending != code) {
+                    comboPending = 0
+                    comboTouch = true
+                    comboKey(p, 317, 1)
+                } else {
+                    comboPending = code
+                    val id = ++comboId
+                    later(120) {
+                        if (comboPending == code && comboId == id) { comboPending = 0; comboKey(p, code, 1) }
+                    }
+                }
+            } else {
+                val both = comboDown.size == 2
+                comboDown.remove(code)
+                if (comboTouch) {
+                    if (both) comboKey(p, 317, 0)
+                    if (comboDown.isEmpty()) comboTouch = false
+                } else if (comboPending == code) {
+                    comboPending = 0
+                    comboKey(p, code, 1)
+                    later(60) { comboKey(p, code, 0) }
+                } else {
+                    comboKey(p, code, 0)
+                }
+            }
+        }
+    }
+
     @Volatile private var frames = 0L
     @Volatile private var running = true
     private val lock = Any()
@@ -203,7 +254,7 @@ object BridgeMain {
                     when {
                         type == 1 && (value == 0 || value == 1) -> {
                             val vk = keyMap[code] ?: if (ds4) { if (value == 1) println("Extra button $code"); 317 } else null
-                            if (vk != null) frame.append(",1,$vk,$value")
+                            if (ds4 && (vk == 312 || vk == 313)) combo(p, vk, value) else if (vk != null) frame.append(",1,$vk,$value")
                         }
                         type == 3 -> {
                             val l = realToLogical[code]
