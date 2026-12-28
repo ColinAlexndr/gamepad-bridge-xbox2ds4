@@ -287,7 +287,7 @@ class MainActivity : Activity() {
             val path = Regex("/dev/input/event\\d+").find(block)?.value ?: continue
             val name = Regex("name:\\s+\"(.*)\"").find(block)?.groupValues?.get(1) ?: path
             val gamepad = (block.contains("BTN_GAMEPAD") || block.contains("BTN_SOUTH")) && block.contains("ABS_X")
-            if (gamepad && name != "Xbox Wireless Controller" && name != "Wireless Controller") {
+            if (gamepad && name != "Wireless Controller") {
                 out.add(path to name)
             }
         }
